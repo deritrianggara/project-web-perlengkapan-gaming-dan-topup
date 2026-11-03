@@ -1,0 +1,41 @@
+@import "tailwindcss";
+
+@theme {
+  --color-void: #0e0a24;
+  --color-panel: #1a1340;
+  --color-line: #3a2e7a;
+  --color-hot: #ff3d8b;
+  --color-volt: #2ee6f6;
+  --color-gold: #ffc24b;
+  --color-ink: #ede9ff;
+  --color-mute: #9a92c9;
+  --font-display: var(--nf-display), ui-sans-serif, sans-serif;
+  --font-body: var(--nf-body), ui-sans-serif, sans-serif;
+}
+
+html { scroll-behavior: smooth; }
+body { background: var(--color-void); color: var(--color-ink); }
+
+/* Sudut terpotong ala HUD game */
+.chamfer {
+  clip-path: polygon(16px 0, 100% 0, 100% calc(100% - 16px), calc(100% - 16px) 100%, 0 100%, 0 16px);
+}
+.chamfer-sm {
+  clip-path: polygon(8px 0, 100% 0, 100% calc(100% - 8px), calc(100% - 8px) 100%, 0 100%, 0 8px);
+}
+
+.hero-bg {
+  background:
+    radial-gradient(60rem 30rem at 85% -10%, rgb(255 61 139 / 0.28), transparent 60%),
+    radial-gradient(50rem 30rem at -10% 30%, rgb(46 230 246 / 0.16), transparent 60%),
+    linear-gradient(rgb(255 255 255 / 0.035) 1px, transparent 1px) 0 0 / 44px 44px,
+    linear-gradient(90deg, rgb(255 255 255 / 0.035) 1px, transparent 1px) 0 0 / 44px 44px,
+    var(--color-void);
+}
+
+:focus-visible { outline: 2px solid var(--color-volt); outline-offset: 2px; }
+
+@media (prefers-reduced-motion: reduce) {
+  html { scroll-behavior: auto; }
+  * { transition: none !important; animation: none !important; }
+}
