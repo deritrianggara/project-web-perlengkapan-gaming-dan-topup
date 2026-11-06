@@ -39,3 +39,10 @@ body { background: var(--color-void); color: var(--color-ink); }
   html { scroll-behavior: auto; }
   * { transition: none !important; animation: none !important; }
 }
+
+/* Cetak invoice / struk: sembunyikan navbar dan tombol, kertas jadi putih */
+@media print {
+  body { background: #fff !important; color: #000 !important; }
+  .no-print { display: none !important; }
+  .print-area { margin: 0 !important; max-width: none !important; box-shadow: none !important; }
+}
