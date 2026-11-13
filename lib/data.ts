@@ -22,15 +22,16 @@ export const categories = [
   { slug: "controller", label: "Controller" },
 ];
 
-export type Product = {
+  export type Product = {
   id: number;
-  slug: string; // slug kategori
-  cat: string; // label kategori
+  slug: string;
+  cat: string;
   name: string;
   price: number;
   tag: string;
   tint: string;
   desc: string;
+  sellerEmail?: string;
 };
 
 export const products: Product[] = [
