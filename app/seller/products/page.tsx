@@ -1,3 +1,4 @@
+
 "use client";
 
 import { useCallback, useEffect, useState, type FormEvent } from "react";
@@ -12,7 +13,12 @@ import {
   type Product,
   type ProductMedia,
 } from "@/lib/data";
-import { createProductApi, removeProduct, updateProductApi, useAllProducts } from "@/lib/products";
+import {
+  createProductApi,
+  removeProduct,
+  updateProductApi,
+  useAllProducts,
+} from "@/lib/products";
 
 const emptyForm = {
   name: "",
@@ -37,6 +43,7 @@ function parsePriceInput(formatted: string): number {
 export default function SellerProductsPage() {
   const router = useRouter();
   const { session, ready: sessionReady } = useSession();
+
   const {
     all: allProducts,
     ready: productsReady,
@@ -57,6 +64,7 @@ export default function SellerProductsPage() {
 
   useEffect(() => {
     if (!sessionReady) return;
+
     if (!session || session.role !== "seller") {
       router.replace("/login");
     }
@@ -66,7 +74,9 @@ export default function SellerProductsPage() {
     ? allProducts.filter((item) => item.sellerEmail === session.email)
     : [];
 
-  const handleBusyChange = useCallback((busy: boolean) => setUploading(busy), []);
+  const handleBusyChange = useCallback((busy: boolean) => {
+    setUploading(busy);
+  }, []);
 
   const closeForm = () => {
     setShowForm(false);
@@ -75,108 +85,6 @@ export default function SellerProductsPage() {
     setMedia([]);
     setFormError("");
     setUploading(false);
-  };
-
-  const saveProduct = async (e: FormEvent<HTMLFormElement>) => {
-    e.preventDefault();
-    if (!session || session.role !== "seller") return;
-
-    const numericPrice = parsePriceInput(form.price);
-    const stockText = form.stock.trim();
-    const numericStock = Number(stockText);
-    setFormError("");
-    setStatusMessage("");
-
-    if (!form.name.trim() || !form.desc.trim() || numericPrice <= 0) {
-      setFormError("Lengkapi nama, harga, dan deskripsi produk dengan benar.");
-      return;
-    }
-    if (!/^\d+$/.test(stockText) || !Number.isSafeInteger(numericStock) || numericStock < 0 || numericStock > 100000) {
-      setFormError("Stok harus bilangan bulat antara 0 sampai 100000.");
-      return;
-    }
-    if (editingId === null && !media.some((item) => item.kind === "image")) {
-      setFormError("Produk baru wajib memiliki minimal 1 foto.");
-      return;
-    }
-
-    const category = categories.find((item) => item.slug === form.slug);
-    if (!category) return;
-
-    setSaving(true);
-    try {
-      if (editingId !== null) {
-        await updateProductApi(editingId, {
-          sellerEmail: session.email,
-          name: form.name.trim(),
-          slug: category.slug,
-          cat: category.label,
-          price: numericPrice,
-          stock: numericStock,
-          desc: form.desc.trim(),
-          tag: form.tag.trim(),
-          media,
-        });
-        setStatusMessage("Perubahan produk berhasil disimpan ke database.");
-      } else {
-        await createProductApi({
-          slug: category.slug,
-          cat: category.label,
-          name: form.name.trim(),
-          price: numericPrice,
-          desc: form.desc.trim(),
-          tag: form.tag.trim(),
-          tint: tintFor(category.slug),
-          media,
-        });
-        setStatusMessage("Produk baru berhasil disimpan ke database.");
-      }
-      closeForm();
-    } catch (err) {
-      setFormError(err instanceof Error ? err.message : "Gagal menyimpan produk ke database.");
-    } finally {
-      setSaving(false);
-    }
-  };
-
-  const editProduct = (product: Product) => {
-    if (!session || product.sellerEmail !== session.email) return;
-    setEditingId(product.id);
-    setForm({
-      name: product.name,
-      slug: product.slug,
-      price: formatPriceInput(String(product.price)),
-      stock: String(product.stock ?? 0),
-      desc: product.desc,
-      tag: product.tag,
-    });
-    setMedia(
-      product.media?.length
-        ? product.media
-        : product.image
-        ? [{ kind: "image", url: product.image }]
-        : []
-    );
-    setFormError("");
-    setStatusMessage("");
-    setShowForm(true);
-  };
-
-  const deleteProduct = async (id: number) => {
-    if (!session) return;
-    if (!window.confirm("Apakah kamu yakin ingin menghapus produk ini dari database?")) return;
-
-    setListError("");
-    setStatusMessage("");
-    setDeletingId(id);
-    try {
-      await removeProduct(id);
-      setStatusMessage("Produk berhasil dihapus dari database.");
-    } catch (err) {
-      setListError(err instanceof Error ? err.message : "Gagal menghapus produk dari database.");
-    } finally {
-      setDeletingId(null);
-    }
   };
 
   const openCreateForm = () => {
@@ -188,7 +96,175 @@ export default function SellerProductsPage() {
     setShowForm(true);
   };
 
-  if (!sessionReady || !productsReady || !session || session.role !== "seller") {
+  const saveProduct = async (e: FormEvent<HTMLFormElement>) => {
+    e.preventDefault();
+
+    if (!session || session.role !== "seller") return;
+
+    const numericPrice = parsePriceInput(form.price);
+    const stockText = form.stock.trim();
+    const numericStock = Number(stockText);
+
+    setFormError("");
+    setStatusMessage("");
+
+    if (!form.name.trim() || !form.desc.trim() || numericPrice <= 0) {
+      setFormError(
+        "Lengkapi nama, harga, dan deskripsi produk dengan benar."
+      );
+      return;
+    }
+
+    if (
+      !/^\d+$/.test(stockText) ||
+      !Number.isSafeInteger(numericStock) ||
+      numericStock < 0 ||
+      numericStock > 100000
+    ) {
+      setFormError(
+        "Stok harus bilangan bulat antara 0 sampai 100000."
+      );
+      return;
+    }
+
+    if (
+      editingId === null &&
+      !media.some((item) => item.kind === "image")
+    ) {
+      setFormError("Produk baru wajib memiliki minimal 1 foto.");
+      return;
+    }
+
+    const category = categories.find(
+      (item) => item.slug === form.slug
+    );
+
+    if (!category) {
+      setFormError("Kategori produk tidak valid.");
+      return;
+    }
+
+    setSaving(true);
+
+    try {
+      if (editingId !== null) {
+        await updateProductApi(editingId, {
+          name: form.name.trim(),
+          slug: category.slug,
+          cat: category.label,
+          price: numericPrice,
+          stock: numericStock,
+          desc: form.desc.trim(),
+          tag: form.tag.trim(),
+          media,
+        });
+
+        setStatusMessage(
+          "Perubahan produk berhasil disimpan ke database."
+        );
+      } else {
+        await createProductApi({
+          slug: category.slug,
+          cat: category.label,
+          name: form.name.trim(),
+          price: numericPrice,
+          stock: numericStock,
+          desc: form.desc.trim(),
+          tag: form.tag.trim(),
+          tint: tintFor(category.slug),
+          media,
+        });
+
+        setStatusMessage(
+          "Produk baru berhasil disimpan ke database."
+        );
+      }
+
+      closeForm();
+      await refreshProducts();
+    } catch (err) {
+      setFormError(
+        err instanceof Error
+          ? err.message
+          : "Gagal menyimpan produk ke database."
+      );
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const editProduct = (product: Product) => {
+    if (!session || product.sellerEmail !== session.email) {
+      return;
+    }
+
+    setEditingId(product.id);
+
+    setForm({
+      name: product.name,
+      slug: product.slug,
+      price: formatPriceInput(String(product.price)),
+      stock: String(product.stock ?? 0),
+      desc: product.desc,
+      tag: product.tag,
+    });
+
+    setMedia(
+      product.media?.length
+        ? product.media
+        : product.image
+          ? [{ kind: "image", url: product.image }]
+          : []
+    );
+
+    setFormError("");
+    setStatusMessage("");
+    setShowForm(true);
+  };
+
+  const deleteProduct = async (id: number) => {
+    if (!session) return;
+
+    const product = productList.find((item) => item.id === id);
+
+    if (!product || product.sellerEmail !== session.email) {
+      setListError("Produk tidak ditemukan atau bukan milik tokomu.");
+      return;
+    }
+
+    if (
+      !window.confirm(
+        "Apakah kamu yakin ingin menghapus produk ini dari database?"
+      )
+    ) {
+      return;
+    }
+
+    setListError("");
+    setStatusMessage("");
+    setDeletingId(id);
+
+    try {
+      await removeProduct(id);
+      setStatusMessage("Produk berhasil dihapus dari database.");
+      await refreshProducts();
+    } catch (err) {
+      setListError(
+        err instanceof Error
+          ? err.message
+          : "Gagal menghapus produk dari database."
+      );
+    } finally {
+      setDeletingId(null);
+    }
+  };
+
+  if (
+    !sessionReady ||
+    !productsReady ||
+    !session ||
+    session.role !== "seller"
+  ) {
     return (
       <div className="grid min-h-screen place-items-center text-mute">
         Memuat produk...
@@ -200,10 +276,17 @@ export default function SellerProductsPage() {
     <main className="min-h-screen bg-void p-5 text-ink md:p-8">
       <div className="flex flex-wrap items-center justify-between gap-4">
         <div>
-          <p className="text-sm font-semibold text-hot">SELLER MANAGEMENT</p>
-          <h1 className="mt-2 font-display text-3xl font-bold">Produk Saya</h1>
+          <p className="text-sm font-semibold text-hot">
+            SELLER MANAGEMENT
+          </p>
+
+          <h1 className="mt-2 font-display text-3xl font-bold">
+            Produk Saya
+          </h1>
+
           <p className="mt-2 text-sm text-mute">
-            Kelola produk tokomu. Semua perubahan tersimpan langsung ke database.
+            Kelola produk tokomu. Semua perubahan tersimpan langsung ke
+            database.
           </p>
         </div>
 
@@ -221,9 +304,11 @@ export default function SellerProductsPage() {
           {statusMessage}
         </div>
       )}
+
       {(listError || productsError) && (
         <div className="mt-6 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-red-500/40 bg-red-500/10 px-4 py-3 text-sm text-red-300">
           <span>{listError || productsError}</span>
+
           {productsError && (
             <button
               type="button"
@@ -239,11 +324,16 @@ export default function SellerProductsPage() {
       <div className="mt-8 grid gap-4 sm:grid-cols-2">
         <div className="card-hover rounded-xl border border-line bg-panel p-5">
           <p className="text-sm text-mute">Total Produk Saya</p>
-          <h2 className="mt-2 font-display text-3xl font-bold text-volt">{productList.length}</h2>
+          <h2 className="mt-2 font-display text-3xl font-bold text-volt">
+            {productList.length}
+          </h2>
         </div>
+
         <div className="card-hover rounded-xl border border-line bg-panel p-5">
           <p className="text-sm text-mute">Kategori Tersedia</p>
-          <h2 className="mt-2 font-display text-3xl font-bold text-gold">{categories.length}</h2>
+          <h2 className="mt-2 font-display text-3xl font-bold text-gold">
+            {categories.length}
+          </h2>
         </div>
       </div>
 
@@ -251,8 +341,11 @@ export default function SellerProductsPage() {
         <div className="mt-8 animate-fade-up rounded-xl border border-volt/40 bg-panel p-6">
           <div className="flex items-center justify-between">
             <h2 className="font-display text-xl font-bold">
-              {editingId !== null ? "Edit Produk" : "Tambah Produk Baru"}
+              {editingId !== null
+                ? "Edit Produk"
+                : "Tambah Produk Baru"}
             </h2>
+
             <button
               type="button"
               onClick={closeForm}
@@ -265,11 +358,16 @@ export default function SellerProductsPage() {
           <form onSubmit={saveProduct} className="mt-6 space-y-5">
             <div className="grid gap-5 sm:grid-cols-2">
               <div>
-                <label className="text-sm text-mute">Nama Produk</label>
+                <label className="text-sm text-mute">
+                  Nama Produk
+                </label>
+
                 <input
                   type="text"
                   value={form.name}
-                  onChange={(e) => setForm({ ...form, name: e.target.value })}
+                  onChange={(e) =>
+                    setForm({ ...form, name: e.target.value })
+                  }
                   placeholder="Contoh: Keychron K2 Pro Mechanical"
                   className="mt-2 w-full rounded-lg border border-line bg-void px-4 py-3 outline-none focus:border-volt"
                   required
@@ -277,14 +375,22 @@ export default function SellerProductsPage() {
               </div>
 
               <div>
-                <label className="text-sm text-mute">Kategori</label>
+                <label className="text-sm text-mute">
+                  Kategori
+                </label>
+
                 <select
                   value={form.slug}
-                  onChange={(e) => setForm({ ...form, slug: e.target.value })}
+                  onChange={(e) =>
+                    setForm({ ...form, slug: e.target.value })
+                  }
                   className="mt-2 w-full rounded-lg border border-line bg-void px-4 py-3 outline-none focus:border-volt"
                 >
                   {categories.map((category) => (
-                    <option key={category.slug} value={category.slug}>
+                    <option
+                      key={category.slug}
+                      value={category.slug}
+                    >
                       {category.label}
                     </option>
                   ))}
@@ -294,13 +400,19 @@ export default function SellerProductsPage() {
 
             <div className="grid gap-5 sm:grid-cols-3">
               <div>
-                <label className="text-sm text-mute">Harga Produk (Rp)</label>
+                <label className="text-sm text-mute">
+                  Harga Produk (Rp)
+                </label>
+
                 <input
                   type="text"
                   inputMode="numeric"
                   value={form.price}
                   onChange={(e) =>
-                    setForm({ ...form, price: formatPriceInput(e.target.value) })
+                    setForm({
+                      ...form,
+                      price: formatPriceInput(e.target.value),
+                    })
                   }
                   placeholder="Contoh: 450.000"
                   className="mt-2 w-full rounded-lg border border-line bg-void px-4 py-3 outline-none focus:border-volt"
@@ -309,7 +421,10 @@ export default function SellerProductsPage() {
               </div>
 
               <div>
-                <label className="text-sm text-mute">Stok</label>
+                <label className="text-sm text-mute">
+                  Stok
+                </label>
+
                 <input
                   type="number"
                   inputMode="numeric"
@@ -317,7 +432,9 @@ export default function SellerProductsPage() {
                   max={100000}
                   step={1}
                   value={form.stock}
-                  onChange={(e) => setForm({ ...form, stock: e.target.value })}
+                  onChange={(e) =>
+                    setForm({ ...form, stock: e.target.value })
+                  }
                   placeholder="Contoh: 25"
                   className="mt-2 w-full rounded-lg border border-line bg-void px-4 py-3 outline-none focus:border-volt"
                   required
@@ -325,11 +442,16 @@ export default function SellerProductsPage() {
               </div>
 
               <div>
-                <label className="text-sm text-mute">Label / Badge (Opsional)</label>
+                <label className="text-sm text-mute">
+                  Label / Badge (Opsional)
+                </label>
+
                 <input
                   type="text"
                   value={form.tag}
-                  onChange={(e) => setForm({ ...form, tag: e.target.value })}
+                  onChange={(e) =>
+                    setForm({ ...form, tag: e.target.value })
+                  }
                   placeholder="Contoh: Baru, Terlaris, Promo"
                   className="mt-2 w-full rounded-lg border border-line bg-void px-4 py-3 outline-none focus:border-volt"
                 />
@@ -337,7 +459,10 @@ export default function SellerProductsPage() {
             </div>
 
             <div>
-              <label className="text-sm text-mute">Foto & Video Produk</label>
+              <label className="text-sm text-mute">
+                Foto & Video Produk
+              </label>
+
               <MediaUploader
                 media={media}
                 setMedia={setMedia}
@@ -346,10 +471,15 @@ export default function SellerProductsPage() {
             </div>
 
             <div>
-              <label className="text-sm text-mute">Deskripsi Produk</label>
+              <label className="text-sm text-mute">
+                Deskripsi Produk
+              </label>
+
               <textarea
                 value={form.desc}
-                onChange={(e) => setForm({ ...form, desc: e.target.value })}
+                onChange={(e) =>
+                  setForm({ ...form, desc: e.target.value })
+                }
                 placeholder="Jelaskan spesifikasi dan keunggulan produk..."
                 rows={4}
                 className="mt-2 w-full rounded-lg border border-line bg-void px-4 py-3 outline-none focus:border-volt"
@@ -357,7 +487,11 @@ export default function SellerProductsPage() {
               />
             </div>
 
-            {formError && <p className="text-sm font-medium text-hot">{formError}</p>}
+            {formError && (
+              <p className="text-sm font-medium text-hot">
+                {formError}
+              </p>
+            )}
 
             <div className="flex flex-wrap gap-3">
               <button
@@ -368,8 +502,8 @@ export default function SellerProductsPage() {
                 {saving
                   ? "Menyimpan..."
                   : editingId !== null
-                  ? "Simpan Perubahan"
-                  : "Simpan Produk"}
+                    ? "Simpan Perubahan"
+                    : "Simpan Produk"}
               </button>
 
               <button
@@ -386,13 +520,21 @@ export default function SellerProductsPage() {
 
       <section className="mt-10">
         <div className="flex items-center justify-between">
-          <h2 className="font-display text-xl font-bold">Daftar Produk</h2>
-          <span className="text-sm text-mute">{productList.length} produk</span>
+          <h2 className="font-display text-xl font-bold">
+            Daftar Produk
+          </h2>
+
+          <span className="text-sm text-mute">
+            {productList.length} produk
+          </span>
         </div>
 
         {productList.length === 0 ? (
           <div className="mt-5 rounded-xl border border-line bg-panel p-10 text-center">
-            <p className="text-mute">Belum ada produk di database. Tambahkan produk baru untuk mulai berjualan.</p>
+            <p className="text-mute">
+              Belum ada produk di database. Tambahkan produk baru
+              untuk mulai berjualan.
+            </p>
           </div>
         ) : (
           <div className="mt-5 overflow-x-auto rounded-xl border border-line">
@@ -407,9 +549,13 @@ export default function SellerProductsPage() {
                   <th className="p-4">Aksi</th>
                 </tr>
               </thead>
+
               <tbody>
                 {productList.map((product) => (
-                  <tr key={product.id} className="border-t border-line bg-void hover:bg-panel/60">
+                  <tr
+                    key={product.id}
+                    className="border-t border-line bg-void hover:bg-panel/60"
+                  >
                     <td className="p-4">
                       <div className="flex items-start gap-3">
                         {product.image ? (
@@ -423,27 +569,46 @@ export default function SellerProductsPage() {
                             className={`h-16 w-16 shrink-0 rounded-md bg-gradient-to-br ${product.tint}`}
                           />
                         )}
+
                         <div>
                           <p className="font-semibold">
                             {product.name}
+
                             {product.hidden && (
                               <span className="ml-2 rounded bg-red-500/15 px-2 py-0.5 text-xs font-normal text-red-400">
                                 Disembunyikan admin
                               </span>
                             )}
                           </p>
+
                           <p className="mt-1 text-xs text-mute">
                             {countProductMedia(product).photos} foto •{" "}
                             {countProductMedia(product).videos} video
                           </p>
-                          <p className="mt-1 line-clamp-2 text-xs text-mute">{product.desc}</p>
+
+                          <p className="mt-1 line-clamp-2 text-xs text-mute">
+                            {product.desc}
+                          </p>
                         </div>
                       </div>
                     </td>
-                    <td className="p-4 text-mute">{product.cat}</td>
-                    <td className="p-4 font-semibold text-gold">{rupiah(product.price)}</td>
-                    <td className="p-4">{product.stock ?? 0}</td>
-                    <td className="p-4 text-volt">{product.tag || "-"}</td>
+
+                    <td className="p-4 text-mute">
+                      {product.cat}
+                    </td>
+
+                    <td className="p-4 font-semibold text-gold">
+                      {rupiah(product.price)}
+                    </td>
+
+                    <td className="p-4">
+                      {product.stock ?? 0}
+                    </td>
+
+                    <td className="p-4 text-volt">
+                      {product.tag || "-"}
+                    </td>
+
                     <td className="p-4">
                       <div className="flex gap-2">
                         <button
@@ -453,13 +618,16 @@ export default function SellerProductsPage() {
                         >
                           Edit
                         </button>
+
                         <button
                           type="button"
                           disabled={deletingId === product.id}
                           onClick={() => deleteProduct(product.id)}
                           className="rounded-md bg-red-500/15 px-3 py-2 text-red-400 hover:bg-red-500/25 disabled:opacity-50"
                         >
-                          {deletingId === product.id ? "Menghapus..." : "Hapus"}
+                          {deletingId === product.id
+                            ? "Menghapus..."
+                            : "Hapus"}
                         </button>
                       </div>
                     </td>
